@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>NeoEast • Sistema de Gestão de IMEI</title>
+
+<!-- 🔥 FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<!-- 🔹 ICONES -->
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<style>
+:root {
+  --bg: #020617;
+  --card: #020617;
+  --primary: #513863;
+  --secondary: #0f172a;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --border: #1e293b;
+  --text: #e5e7eb;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 25px;
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+  background: linear-gradient(180deg, #020617, #020617);
+  color: var(--text);
+}
+
+h1 {
+  text-align: center;
+  color: var(--primary);
+  margin-bottom: 30px;
+}
+
+/* 🔹 TABS */
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+.tabs button {
+  padding: 10px 20px;
+  border-radius: 10px;
+  background: var(--secondary);
+  color: var(--text);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.tabs button.active {
+  background: var(--primary);
+  color: #020617;
+  font-weight: bold;
+}
+
+/* 🔹 SEÇÕES */
+section {
+  display: none;
+  max-width: 650px;
+  margin: auto;
+  background: var(--card);
+  padding: 25px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  box-shadow: 0 0 25px rgba(56,189,248,.08);
+}
+
+section.active { display: block; }
+
+h2 {
+  margin-bottom: 15px;
+}
+
+/* 🔹 INPUTS */
+input, button {
+  width: 100%;
+  padding: 12px;
+  margin: 7px 0;
+  border-radius: 10px;
+  border: none;
+  font-size: 14px;
+}
+
+input {
+  background: var(--secondary);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+button {
+  background: var(--primary);
+  color: #020617;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button.venda {
+  background: var(--success);
+  color: #022c22;
+  margin-top: 10px;
+}
+
+.card {
+  margin-top: 15px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--secondary);
+  border: 1px solid var(--border);
+}
+
+.status-estoque { color: var(--success); font-weight: bold; }
+.status-vendido { color: var(--danger); font-weight: bold; }
+
+/* 🔹 DASHBOARD */
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
+  gap: 15px;
+}
+
+.stat {
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.stat h3 {
+  margin: 0;
+  font-size: 28px;
+  color: var(--primary);
+}
+</style>
+</head>
+
+<body>
+
+<h1>Gestão de IMEI</h1>
+
+<div class="tabs">
+  <button class="active" onclick="openTab('cadastro', this)">Cadastrar</button>
+  <button onclick="openTab('consulta', this)">Consultar</button>
+  <button onclick="openTab('dashboard', this)">Dashboard</button>
+</div>
+
+<!-- 📦 CADASTRO -->
+<section id="cadastro" class="active">
+  <h2>📦 Cadastro de IMEI</h2>
+  <input id="imei" placeholder="IMEI (15 dígitos)">
+  <input id="marca" placeholder="Marca">
+  <input id="modelo" placeholder="Modelo">
+  <input id="memoria" placeholder="Memória">
+  <input id="ano" placeholder="Ano">
+  <button onclick="cadastrarIMEI()">Cadastrar IMEI</button>
+</section>
+
+<!-- 🔍 CONSULTA -->
+<section id="consulta">
+  <h2>🔍 Consulta de IMEI</h2>
+  <input id="consultaImei" placeholder="Digite o IMEI">
+  <button onclick="consultarIMEI()">Consultar</button>
+  <div id="resultado"></div>
+</section>
+
+<!-- 📊 DASHBOARD -->
+<section id="dashboard">
+  <h2>📊 Dashboard</h2>
+  <div class="dashboard">
+    <div class="stat">
+      <h3 id="estoque">0</h3>
+      <p>Em Estoque</p>
+    </div>
+    <div class="stat">
+      <h3 id="vendidos">0</h3>
+      <p>Vendidos</p>
+    </div>
+  </div>
+</section>
+
+<script>
+/* 🔥 FIREBASE */
+firebase.initializeApp({
+  apiKey: "AIzaSyArvdpIltCvs3Y-2sCfhrBbYR8i86rbMh8",
+  authDomain: "gestao-imei-loja.firebaseapp.com",
+  projectId: "gestao-imei-loja"
+});
+
+const db = firebase.firestore();
+
+/* 🔹 TABS */
+function openTab(id, btn) {
+  document.querySelectorAll("section").forEach(s => s.classList.remove("active"));
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  btn.classList.add("active");
+}
+
+/* 📌 CADASTRO */
+function cadastrarIMEI() {
+  const imei = document.getElementById("imei").value.trim();
+  const marca = document.getElementById("marca").value.trim();
+  const modelo = document.getElementById("modelo").value.trim();
+  const memoria = document.getElementById("memoria").value.trim();
+  const ano = document.getElementById("ano").value.trim();
+
+  if (!/^\d{15}$/.test(imei)) {
+    alert("IMEI inválido");
+    return;
+  }
+
+  db.collection("imei_database").doc(imei).set({
+    imei,
+    marca,
+    modelo,
+    memoria,
+    ano,
+    status: "EM ESTOQUE",
+    dataEntrada: firebase.firestore.FieldValue.serverTimestamp(),
+    dataVenda: null
+  }).then(() => {
+    alert("IMEI cadastrado com sucesso");
+    document.querySelectorAll("input").forEach(i => i.value = "");
+    carregarDashboard();
+  }).catch(err => {
+    console.error("Erro ao cadastrar IMEI:", err);
+    alert("Erro ao cadastrar IMEI. Veja o console.");
+  });
+}
+
+/* 🔍 CONSULTA */
+function consultarIMEI() {
+  const imei = document.getElementById("consultaImei").value.trim();
+  const r = document.getElementById("resultado");
+
+  db.collection("imei_database").doc(imei).get().then(doc => {
+    if (!doc.exists) {
+      r.innerHTML = "<p>IMEI não encontrado</p>";
+      return;
+    }
+
+    const d = doc.data();
+
+    r.innerHTML = `
+      <div class="card">
+        <p><b>IMEI:</b> ${d.imei}</p>
+        <p><b>Marca:</b> ${d.marca}</p>
+        <p><b>Modelo:</b> ${d.modelo}</p>
+        <p><b>Status:</b>
+          <span class="${d.status === 'VENDIDO' ? 'status-vendido' : 'status-estoque'}">${d.status}</span>
+        </p>
+        ${d.status === "EM ESTOQUE"
+          ? `<button class="venda" onclick="confirmarVenda('${d.imei}')">Confirmar Venda</button>`
+          : ""}
+      </div>
+    `;
+  }).catch(err => {
+    console.error("Erro ao consultar IMEI:", err);
+    r.innerHTML = "<p>Erro ao consultar IMEI. Veja o console.</p>";
+  });
+}
+
+/* 💰 VENDA */
+function confirmarVenda(imei) {
+  if (!confirm("Confirmar venda?")) return;
+
+  db.collection("imei_database").doc(imei).update({
+    status: "VENDIDO",
+    dataVenda: firebase.firestore.FieldValue.serverTimestamp()
+  }).then(() => {
+    alert("Venda confirmada");
+    consultarIMEI();
+    carregarDashboard();
+  }).catch(err => {
+    console.error("Erro ao confirmar venda:", err);
+    alert("Erro ao confirmar venda. Veja o console.");
+  });
+}
+
+/* 📊 DASHBOARD */
+function carregarDashboard() {
+  db.collection("imei_database").get().then(snap => {
+    let estoque = 0, vendidos = 0;
+    snap.forEach(doc => {
+      doc.data().status === "VENDIDO" ? vendidos++ : estoque++;
+    });
+    document.getElementById("estoque").innerText = estoque;
+    document.getElementById("vendidos").innerText = vendidos;
+  }).catch(err => {
+    console.error("Erro ao carregar dashboard:", err);
+  });
+}
+
+carregarDashboard();
+</script>
+
+</body>
+</html>
